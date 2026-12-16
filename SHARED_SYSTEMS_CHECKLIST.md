@@ -6,7 +6,7 @@ human_reviewed: false
 
 # 全塔共用系統接入與樓層上線驗收清單
 
-> [RFC-0005](rfcs/0005-shared-systems-checklist.md) 討論稿 v0.2 · 待人工審閱。核對基準 [57a80ac](https://github.com/waterdolphinkiller/sao-100-floors/tree/57a80ac3368bb06803c1a0bfa2705ca1e41350b6)。本表不新增 PR 門檻。
+> [RFC-0005](rfcs/0005-shared-systems-checklist.md) 討論稿 v0.2 · 待人工審閱。核對基準 [36c5682](https://github.com/waterdolphinkiller/sao-100-floors/tree/36c5682763c86020475b873bbb69adf92f92e8a8)。本表不新增 PR 門檻。
 
 先選本次交付範圍。按入口試填 S01–S12，AI 代理交付樓層程式另做 E01–E08，申請攻略級完工再填 G01–G08。查現有資源請先看 [共用資產總目錄](https://github.com/waterdolphinkiller/sao-100-floors/discussions/342) 與 [天空及背景音樂範例](https://github.com/waterdolphinkiller/sao-100-floors/discussions/340)。
 
@@ -70,7 +70,7 @@ human_reviewed: false
 |☐ S07 雙語|手冊 §8.1 要求 UI 中英鍵值 name_zh / name_en。全文翻譯範圍待釐清|分驗網址、偏好及畫面。切語言後逐看標題、設定、HUD、對話和結算，核對字典、插值、溢出及進度|
 |☐ S08 操作|現行依手冊 §9。[RFC-0004](rfcs/0004-unified-desktop-input.md) 仍是草案|記錄鍵位版本與差異。實體鍵鼠走過城鎮、選單、文字輸入、戰鬥與切頁，驗焦點、滑鼠鎖定及卡鍵。列出手把與觸控實測範圍|
 |☐ S09 音訊|手冊 §2 L9 要求互動後啟用。G04 要求空間聲景與動態配樂。建議 [BgmCrossfader](docs/shared/audio/README.md)，自訂樓層音樂|確認授權，從發布頁解析曲目網址，查回應類型、解碼與真正啟用。再驗音量、定位、跨區淡化、分頁及離場釋放|
-|☐ S10 生物與 NPC|[ACL 0.1](systems/creatures/README.md) 草案，既有資料可沿用。[ACL 模型索引](assets/models/manifest.yaml) 與 [Demo 模型目錄](docs/shared/models/manifest.json) 分開查。自訂分布與刷新|分開核對資料、素材授權、動畫與行為。走訪 NPC、驗對話和任務延續。G07 要求主城至少三名具象 3D NPC|
+|☐ S10 生物與 NPC|[ACL 0.1](systems/creatures/README.md) 仍是草案，既有資料可沿用。[ACL 模型索引](assets/models/manifest.yaml) 與 [Demo 模型目錄](docs/shared/models/manifest.json) 分開查。自訂分布與刷新|分開核對資料、素材授權、動畫與行為。走訪 NPC、驗對話和任務延續。G07 要求主城至少三名具象 3D NPC|
 |☐ S11 戰鬥|[核心機制](systems/CORE_MECHANICS_SPEC.md)、[戰鬥](systems/combat/README.md)、[Boss](systems/bosses/README.md)。G06 強制多階段攻略，自訂場地與機關|主線、選單捷徑、除錯直入分測。實玩進場、失敗、重試、轉階、通關及重載。確認動畫與判定一致、結算正確、一次性獎勵不重複|
 |☐ S12 美術|強制依[美術聖經](ART_DIRECTION_BIBLE.md)及[十幕總綱](lore/STRATA_BIBLE.md)。自訂地域風貌|核對 1 單位 1 公尺、Y 向上、人物與建築尺度、接地、材質、氣候與鋼鐵結構。分查檔案大小、原始三角面和場景 LOD。留近中遠景及素材來源|
 
@@ -118,7 +118,8 @@ human_reviewed: false
 
 ## CI 與版本
 
-- [現行工作流](.github/workflows/validate.yml) 的 [floors](scripts/validate_floors.py) 查索引、認領、樓層及部分 NPC 資料。[creatures](scripts/validate_creatures.py) 查 S10 物種格式。另有 Cardinal 同步及轉換測試。
+- [現行工作流](.github/workflows/validate.yml) 的 [floors](scripts/validate_floors.py) 查索引、認領、樓層及部分 NPC 資料。另有 Cardinal 同步及轉換測試。
+- [creatures](https://github.com/waterdolphinkiller/sao-100-floors/blob/36c5682763c86020475b873bbb69adf92f92e8a8/scripts/validate_creatures.py) 會檢查 S10 物種格式。`model_id` 非空值（非 `null`）時，再依 [ACL 模型引用規則](https://github.com/waterdolphinkiller/sao-100-floors/blob/36c5682763c86020475b873bbb69adf92f92e8a8/systems/creatures/README.md#L47-L66) 核對 YAML 內的角色分類與棲息樓層。`characters_and_monsters` 須為 `role: minion`，`shared_3d_library_v2.models` 須為 `category: monsters`。校驗器不讀 GLB。
 - [demos](scripts/validate_demos.py) 查入口、HTML/JS/CSS 合計至少 120 行、指定共用檔名、特定光影誤用、掃描範圍內圖片 ≤500 KB 與 GLB ≤3 MB，部分舊檔例外。PR 併發檢查有條件執行。檔案大小掃描涵蓋 docs/demos 與 floors 內指定格式，不含 docs/shared/models。
 - [站點建置](scripts/build_site_data.py) 會檢查選單圖示與預覽套件。[Pages](.github/workflows/pages.yml) 發布 docs，倉庫中存在的檔案仍須核對實際發布網址。
 - S01–S12 的實際遊戲行為、E 整套與 G 認證均無完整自動驗收。請分列實際執行、失敗、略過和未測數量。自測顯示通過時也要查看逐項結果。
@@ -133,7 +134,7 @@ human_reviewed: false
 |S04 天空、S05 光影|特定光影呼叫寫法|實載預設、塔鐘、相機、模式及真實畫面|
 |S06 存檔、S07 雙語|未見完整的玩家往返或切語言流程檢查|跨頁欄位差異、動態字串與版面|
 |S08 操作、S09 音訊|未見跨場景鍵鼠及曲目播放測試|焦點、失焦、正式站資源、靜音與聲景|
-|S10 生物、S11 戰鬥|物種資料格式與部分工具測試|模型及行為、實玩、戰鬥結算與重入|
+|S10 生物、S11 戰鬥|物種格式、模型引用與適用樓層|模型載入、授權、動作與行為、戰鬥結算及重入|
 
 ## 可複製到 PR
 
