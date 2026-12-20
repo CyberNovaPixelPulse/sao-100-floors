@@ -79,7 +79,7 @@ function choose() {
   const result = recommend(m, e, {
     ...r,
     count: $('people').valueAsNumber,
-    cap: $('cap').valueAsNumber,
+    cap: $('cap').value ? $('cap').valueAsNumber : null,
     hard: $('hard').value === '1',
   })
   $('choice').textContent =
@@ -99,9 +99,9 @@ function choose() {
               page('rig')
               $('rigAsset').value = x.id
               resetRig()
-              $('rigTarget').value = result.request.cap
+              $('rigTarget').value = result.request.cap ?? ''
               $('rigContext').value = r.title + '，' + r.detail + '，' + result.request.count + ' 人，' +
-                (result.request.hard ? '硬上限' : '偏好') + '，' + r.motions.join('、')
+                (result.request.cap == null ? '骨數待評估' : result.request.hard ? '硬上限' : '偏好') + '，' + r.motions.join('、')
             })
           : x.title
         : btn(x.title, () => {
@@ -115,11 +115,13 @@ function choose() {
     ]),
   )
 }
+$('hard').onchange = () => { $('cap').required = $('hard').value === '1' }
 $('role').onchange = () => {
   const r = roles[$('role').value]
   $('people').value = r.count
   $('cap').value = r.cap
   $('hard').value = r.hard ? '1' : '0'
+  $('hard').onchange()
   choose()
 }
 document.querySelector('form').onsubmit = (ev) => {

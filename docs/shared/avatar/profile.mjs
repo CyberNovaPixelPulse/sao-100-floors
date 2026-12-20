@@ -74,14 +74,13 @@ export function matrix(catalog, evidence) {
 export function recommend(m, e, request) {
   const { cap, hard, motions, count, face, socket, family } = request
   if (
-    !Number.isInteger(cap) ||
-    cap < 1 ||
+    (cap == null ? hard === true : !Number.isSafeInteger(cap) || cap < 1) ||
     !Number.isInteger(count) ||
     count < 1 ||
     !motions?.length ||
     motions.some((name) => !m.clips.some((c) => c.name === name))
   )
-    throw Error('AVATAR-E301 請提供正整數預算、人數及主線動作原名')
+    throw Error('AVATAR-E301 請提供正整數人數及主線動作原名，硬上限需填正整數骨數')
   const ranked = []
   for (const a of m.assets.filter((x) => ['players', 'npcs'].includes(x.type))) {
     const id = keyOf(a)
@@ -95,7 +94,8 @@ export function recommend(m, e, request) {
     if (a.check === 'needs-rig' || !joints) block.push('缺少蒙皮')
     if (record?.sha !== a.sha256 || m.library.sha256 !== e.library) block.push('來源已變，需重驗')
     if (!a.license || !/^CC BY-SA 4\.0$/.test(a.license)) block.push('來源權利待查')
-    if (joints > cap) (hard ? block : warnings).push('超過 ' + cap + ' 骨')
+    if (cap == null) warnings.push('未指定骨數，先依場景評估')
+    if (cap != null && joints > cap) (hard ? block : warnings).push('超過 ' + cap + ' 骨')
     if (face && !['Blink', 'Smile'].every((n) => a.expressions.includes(n))) block.push('缺表情')
     if (socket) block.push('工具或盾牌掛點未驗')
     const missing = motions.filter((n) => !tests.some((c) => c.name === n))

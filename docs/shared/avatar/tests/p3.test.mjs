@@ -83,3 +83,12 @@ test('unknown target requests a proposal before editing', () => {
   assert.match(task.scope, /取得確認/)
   assert.throws(() => brief(m, e, 'hero_asuna', 'reduce', NaN))
 })
+
+test('unknown crowd budget stays unknown and cannot bypass a hard limit', () => {
+  const { cap, ...scene } = roles.crowd
+  const result = recommend(m, e, scene)
+  assert.equal(result.preview, null)
+  assert.ok(result.ranked.every((r) => r.warnings.some((w) => w.includes('未指定骨數'))))
+  for (const bad of [{ hard: true }, { cap: 0 }, { cap: -1 }, { cap: '30' }])
+    assert.throws(() => recommend(m, e, { ...scene, ...bad }), /E301/)
+})
