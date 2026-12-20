@@ -4,6 +4,8 @@ import { decode, catalog, T } from './headless.mjs'
 import { join } from 'node:path'
 import { writeFileSync } from 'node:fs'
 const { adapt, rest, bindPilot, pilots, stancePreview } = await import('../../docs/shared/avatar/adapt.mjs')
+const factor = process.argv.includes('--midpoints') ? 2 : 1
+const folder = process.argv.slice(2).find((arg) => !arg.startsWith('--'))
 const lib = await decode(catalog.library.path),
   src = rest(lib.scene)
 const round = (x) => Math.round(x * 1000)
@@ -14,10 +16,8 @@ const report = {
 }
 for (const id of ['player-run', ...pilots]) {
   const a = catalog.assets.find((a) => a.path.endsWith('/' + id + '.glb'))
-  const { scene } = await decode(
-    id.startsWith('npc_') && process.argv[2] ? join(process.argv[2], id + '.glb') : a.path,
-  )
-  if (id.startsWith('npc_') && !process.argv[2]) bindPilot(scene, id)
+  const { scene } = await decode(id.startsWith('npc_') && folder ? join(folder, id + '.glb') : a.path)
+  if (id.startsWith('npc_') && !folder) bindPilot(scene, id)
   const target = rest(scene)
   for (const clip of lib.animations.filter((c) => ['Idle', 'Walk', 'Run', 'Sprint'].includes(c.name))) {
     const motion = adapt(src, target, clip).clip
@@ -25,7 +25,7 @@ for (const id of ['player-run', ...pilots]) {
     const mixer = new T.AnimationMixer(scene),
       action = mixer.clipAction(motion)
     action.play()
-    const frames = Math.ceil(clip.duration * 60)
+    const frames = Math.ceil(clip.duration * 60) * factor
     for (const side of ['L', 'R']) {
       const toe = target.get('Toe' + side),
         samples = []
@@ -81,7 +81,11 @@ for (const id of ['player-run', ...pilots]) {
     mixer.stopAllAction()
   }
 }
-if (process.argv[2]) writeFileSync(join(process.argv[2], 'contacts.json'), JSON.stringify(report, null, 2))
+if (folder)
+  writeFileSync(
+    join(folder, factor === 2 ? 'contacts-midpoints.json' : 'contacts.json'),
+    JSON.stringify(report, null, 2),
+  )
 console.log(
   report.records.length,
   'estimates',
@@ -90,3 +94,11 @@ console.log(
   report.records.filter((r) => r.previewReview).length,
   'preview to review',
 )
+
+if (process.argv.includes('--check')) {
+  const failures = report.records.filter((r) => r.previewReview)
+  if (report.records.length !== 48 || failures.length) {
+    console.error(JSON.stringify({ expected: 48, observed: report.records.length, failures }, null, 2))
+    process.exitCode = 1
+  }
+}

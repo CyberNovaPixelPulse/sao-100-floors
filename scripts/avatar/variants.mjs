@@ -21,7 +21,27 @@ function entries(dir) {
     ? []
     : readdirSync(dir)
         .filter((n) => /^[0-9a-f]{64}\.json$/.test(n))
-        .map((n) => JSON.parse(readFileSync(join(dir, n))))
+        .map((n) => {
+          const record = JSON.parse(readFileSync(join(dir, n)))
+          assert.equal(record.id + '.json', n, 'AVATAR-E404 登記檔名與 ID 不一致')
+          return record
+        })
+}
+// A local receipt catches accidental metadata drift; it does not establish authorship.
+function verifyRecord(record, origin, digest) {
+  const { family, cap, source, retained, version, receipt, ...rest } = record
+  assert.equal(source, digest, 'AVATAR-E404 來源已變更')
+  assert.equal(version, 'p3-rc1', 'AVATAR-E404 轉換版本已過期')
+  assert.equal(hash({ family, cap, source, retained, version }), record.id, 'AVATAR-E404 衍生識別不符')
+  for (const [key, value] of Object.entries(origin))
+    assert.equal(record[key], value, 'AVATAR-E401 來源或權利紀錄不一致 ' + key)
+  assert(/^[a-f0-9]{64}$/.test(record.output), 'AVATAR-E405 輸出指紋不合法')
+  if (record.state === 'isolated-accepted')
+    assert.equal(
+      receipt,
+      hash({ family, cap, source, retained, version, ...rest }),
+      'AVATAR-E404 驗收紀錄失效，請重新核對',
+    )
 }
 function safeRecord(dir, record, request) {
   return (
@@ -50,6 +70,13 @@ export async function prepare(dir, family, cap, owner, retained = []) {
   }
   const id = hash(request)
   const matches = entries(dir)
+  for (const record of matches) {
+    if (
+      record.id === id ||
+      (record.family === family && record.state === 'isolated-accepted' && record.after <= cap)
+    )
+      verifyRecord(record, origin, request.source)
+  }
   const reuse = matches.find((x) => safeRecord(dir, x, request))
   if (reuse) return { id: reuse.id, output: reuse.output, conversions: 0, state: 'reused' }
   const old = matches.find((x) => x.id === id)
@@ -99,7 +126,8 @@ export async function transition(dir, id, state) {
   assert.equal(r.id, id)
   if (state === 'isolated-accepted') {
     assert.equal(r.state, 'candidate')
-    const { bytes } = getAsset(r.family)
+    const { bytes, ...origin } = getAsset(r.family)
+    verifyRecord(r, origin, sha(bytes))
     const canonical = reduce(bytes, r.cap, r.retained).report
     assert.equal(
       id,
@@ -107,9 +135,16 @@ export async function transition(dir, id, state) {
     )
     assert.equal(canonical.output, r.output)
     assert.equal(sha(readFileSync(join(dir, r.output + '.glb'))), canonical.output)
-    assert.equal(r.after, canonical.after)
+    for (const [key, value] of Object.entries(canonical)) assert.deepEqual(r[key], value)
+    assert(valid(r.owner))
+    assert.equal(r.used, inspectSkin((await decode(readFileSync(join(dir, r.output + '.glb')))).scene))
   } else assert.equal(state, 'withdrawn')
   r.state = state
+  delete r.receipt
+  if (state === 'isolated-accepted') {
+    const { family, cap, source, retained, version, ...rest } = r
+    r.receipt = hash({ family, cap, source, retained, version, ...rest })
+  }
   writeFileSync(path, JSON.stringify(r, null, 2))
   return { id, state, public: false }
 }

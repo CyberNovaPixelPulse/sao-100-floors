@@ -1,0 +1,6 @@
+{
+  "name":"avatar-pilot-export",
+  "private":true,
+  "description":"Optional mesh encoder for the three AVATAR trial exports",
+  "dependencies":{"meshoptimizer":"1.3.0"}
+}

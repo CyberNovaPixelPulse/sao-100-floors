@@ -314,14 +314,19 @@ export function stancePreview(object, target, clip) {
   }
   mixer.stopAllAction()
   mixer.uncacheRoot(object)
+  // When both feet exchange support without a flight gap, the two
+  // contact endpoints must agree on displacement of the common root.
+  const coverage = tracks.reduce((n, t) => n + t.best.length, 0) / frames
+  const exchange = T.MathUtils.smoothstep(coverage, 0.75, 1)
   const slope =
     tracks.reduce((s, { best }) => {
+      if (best.length < 2) return s
       const mid = (best.length - 1) / 2
-      return (
-        s +
+      const fit =
         best.reduce((sum, r, i) => sum + (i - mid) * r.point.z, 0) /
-          (best.reduce((sum, _, i) => sum + (i - mid) ** 2, 0) || 1)
-      )
+        best.reduce((sum, _, i) => sum + (i - mid) ** 2, 0)
+      const displacement = (best.at(-1).point.z - best[0].point.z) / (best.length - 1)
+      return s + T.MathUtils.lerp(fit, displacement, exchange)
     }, 0) / 2
   for (const { best, toe } of tracks) {
     if (best.length < 3 || best.length === frames) continue

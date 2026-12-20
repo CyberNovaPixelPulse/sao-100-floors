@@ -5,7 +5,13 @@ import { catalog, decode } from './headless.mjs'
 import { savePilot, sha } from './binary.mjs'
 import assert from 'node:assert/strict'
 const { bindPilot, pilots } = await import('../../docs/shared/avatar/adapt.mjs')
-const { MeshoptEncoder } = await import(process.env.AVATAR_ENCODER || 'meshoptimizer')
+const { MeshoptEncoder } = await import(process.env.AVATAR_ENCODER || 'meshoptimizer').catch((error) => {
+  if (error.code === 'ERR_MODULE_NOT_FOUND')
+    throw Error('請先執行 npm ci --prefix scripts/avatar --ignore-scripts，或核對 AVATAR_ENCODER。', {
+      cause: error,
+    })
+  throw error
+})
 await MeshoptEncoder.ready
 const dir = process.argv[2]
 assert(dir, 'Provide an empty local output directory')

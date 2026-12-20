@@ -86,6 +86,20 @@ test('isolated return, deduplication, invalidation, withdrawal', async () => {
       const p = join(dir, r.id + '.json'),
         original = readFileSync(p),
         record = JSON.parse(original)
+      for (const [key, value, code] of [
+        ['license', 'no sharing', /E401/],
+        ['id', '0'.repeat(64), /E404/],
+        ['owner', 'changed', /E404/],
+        ['version', 'p3-rc0', /E404/],
+      ]) {
+        writeFileSync(p, JSON.stringify({ ...record, [key]: value }))
+        await assert.rejects(create('third'), code)
+      }
+      const fake = join(dir, '0'.repeat(64) + '.json')
+      writeFileSync(fake, JSON.stringify({ ...record, id: '0'.repeat(64) }))
+      writeFileSync(p, original)
+      await assert.rejects(create('third'), /E404/)
+      rmSync(fake)
       record.source = 'expired'
       writeFileSync(p, JSON.stringify(record))
       await assert.rejects(create('third'), /E404/)
@@ -111,6 +125,31 @@ test('a fresh scene request uses the approved derivative without another reducti
     assert.equal(second.output, sample.output)
     assert.equal(second.conversions, 0)
     assert.equal((await resolveScene(dir, { ...r, socket: true }, 'beta', e)).state, 'blocked')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('approved records reject renamed IDs and incompatible license changes on a new resolve', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'avatar-review-'))
+  try {
+    const scene = { ...roles.talk, cap: 40, family: 'hero_asuna' }
+    const candidate = await resolveScene(dir, scene, 'author', e)
+    const p = join(dir, candidate.id + '.json')
+    const original = readFileSync(p)
+    const refuse = () =>
+      writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p)), license: 'no sharing' }))
+    refuse()
+    await assert.rejects(transition(dir, candidate.id, 'isolated-accepted'), /E401/)
+    writeFileSync(p, original)
+    await transition(dir, candidate.id, 'isolated-accepted')
+    const approved = JSON.parse(readFileSync(p))
+    refuse()
+    await assert.rejects(resolveScene(dir, scene, 'next', e), /E401/)
+    const id = '0'.repeat(64)
+    rmSync(p)
+    writeFileSync(join(dir, id + '.json'), JSON.stringify({ ...approved, id }))
+    await assert.rejects(resolveScene(dir, scene, 'next', e), /E404/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
