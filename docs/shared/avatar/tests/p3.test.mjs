@@ -154,3 +154,44 @@ test('approved records reject renamed IDs and incompatible license changes on a 
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('blacksmith boot cuffs and exposed shins follow their calf throughout locomotion', async () => {
+  const { T } = await import('../../../../scripts/avatar/headless.mjs')
+  const { adapt, bindPilot, rest } = await import('../adapt.mjs')
+  const id = 'npc_female_blacksmith_classic'
+  const { scene } = await decode(m.assets.find((a) => a.path.endsWith('/' + id + '.glb')).path)
+  const rig = bindPilot(scene, id)
+  const target = rest(scene)
+  const lib = await decode(m.library.path)
+  const source = rest(lib.scene)
+  const attr = rig.geometry.attributes.position
+  const height = new T.Box3().setFromObject(rig).max.y
+  const samples = []
+  const p = new T.Vector3()
+  for (let i = 0; i < attr.count; i++) {
+    rig.getVertexPosition(i, p).applyMatrix4(rig.matrixWorld)
+    // Below the innermost hem there is no cloth to obscure a stretched shin.
+    if (p.y / height < 0.10 || p.y / height > 0.149) continue
+    const bone = target.get(p.x > 0 ? 'CalfL' : 'CalfR').node
+    samples.push({ i, bone, local: bone.worldToLocal(p.clone()) })
+  }
+  for (const side of ['L', 'R'])
+    assert.ok(samples.filter((s) => s.bone.name === 'Calf' + side).length > 100)
+  const mixer = new T.AnimationMixer(scene)
+  const expected = new T.Vector3()
+  for (const name of ['Walk', 'Run', 'Sprint']) {
+    const { clip } = adapt(source, target, lib.animations.find((c) => c.name === name))
+    mixer.clipAction(clip).play()
+    for (let frame = 0; frame < 24; frame++) {
+      mixer.setTime((frame * clip.duration) / 24)
+      scene.updateMatrixWorld(true)
+      rig.skeleton.update()
+      for (const { i, bone, local } of samples) {
+        rig.getVertexPosition(i, p).applyMatrix4(rig.matrixWorld)
+        expected.copy(local).applyMatrix4(bone.matrixWorld)
+        assert.ok(p.distanceToSquared(expected) < 1e-6, name + ' detached shin at vertex ' + i)
+      }
+    }
+    mixer.stopAllAction()
+  }
+})

@@ -123,7 +123,7 @@ export function bindPilot(scene, id) {
     // Separate the A-pose sleeves from the coat, with a continuous shoulder blend.
     const boundary = (id === pilots[3] ? 0.101 : id === pilots[4] ? 0.127 : 0.122) + (0.635 - y) * 0.4
     const mask = Math.min((ax - boundary) * height, (y - 0.388) * height, (0.824 - y) * height)
-    // Keep the skirt and rear cape on the pelvis, with soft transitions at the boots.
+    // Pelvis baseline for the apron and cape. Refine the long skirt after smoothing.
     const cloth =
       id === pilots[2]
         ? Math.min(y - 0.123, 0.5 - y)
@@ -156,6 +156,7 @@ export function bindPilot(scene, id) {
     for (let j = 0; j < 4; j++) weights[4 * i + j] /= sum
   }
   smoothSkin(geo, bones.length, idx, weights)
+  if (id === pilots[2]) bindLongSkirt(mesh, height, bones, idx, weights)
   geo.setAttribute('skinIndex', new T.BufferAttribute(idx, 4))
   geo.setAttribute('skinWeight', new T.BufferAttribute(weights, 4))
   const skin = new T.SkinnedMesh(geo, mesh.material)
@@ -170,6 +171,71 @@ export function bindPilot(scene, id) {
   skin.bind(new T.Skeleton(bones))
   skin.frustumCulled = false
   return skin
+}
+// On this mesh the apron and shins overlap in height. Follow triangles from
+// each boot below the hips, joining duplicate vertices at UV seams only in
+// the lookup. The original geometry, texture coordinates and indices stay intact.
+function bindLongSkirt(mesh, height, bones, indices, weights) {
+  const { position } = mesh.geometry.attributes
+  const faces = mesh.geometry.index.array
+  const parent = new Int32Array(position.count).fill(-1)
+  const seams = new Map()
+  const p = v()
+  const point = (i) => p.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).divideScalar(height)
+  const root = (i) => {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]]
+      i = parent[i]
+    }
+    return i
+  }
+  const boots = [-1, -1]
+  for (let i = 0; i < position.count; i++) {
+    point(i)
+    if (p.y >= 0.405) continue
+    const key = p.x + ',' + p.y + ',' + p.z
+    parent[i] = seams.get(key) ?? i
+    seams.set(key, i)
+    if (p.y < 0.075) boots[p.x > 0 ? 0 : 1] = i
+  }
+  for (let i = 0; i < faces.length; i++) {
+    const a = faces[i]
+    const b = faces[i % 3 === 2 ? i - 2 : i + 1]
+    if (parent[a] >= 0 && parent[b] >= 0) parent[root(a)] = root(b)
+  }
+  if (boots.includes(-1) || root(boots[0]) === root(boots[1]))
+    throw Error('AVATAR-E105 找不到獨立的左右靴網格')
+  const legs = boots.map(root)
+  const joint = (name) => bones.findIndex((b) => b.name === name)
+  const joints = ['CalfL', 'CalfR', 'ThighL', 'ThighR'].map(joint)
+  const ease = T.MathUtils.smoothstep
+  for (let i = 0; i < position.count; i++) {
+    if (parent[i] < 0 || point(i).y < 0.055) continue
+    const side = legs.indexOf(root(i))
+    const k = 4 * i
+    const knee = ease(p.y, 0.235, 0.321)
+    const waist = ease(p.y, 0.34, 0.405)
+    if (side >= 0 && p.y < 0.10) {
+      // Fade the existing foot/toe binding into the calf at the boot cuff.
+      const calf = joints[side]
+      let slot = k
+      while (slot < k + 4 && indices[slot] !== calf) slot++
+      if (slot === k + 4) throw Error('AVATAR-E105 靴口缺少小腿權重')
+      const ankle = ease(p.y, 0.055, 0.10)
+      for (let j = k; j < k + 4; j++) weights[j] *= 1 - ankle
+      weights[slot] += ankle
+    } else {
+      // Keep each shin on one leg. Only cloth spans both at the centre fold.
+      const left = side < 0 ? ease(p.x, -0.024, 0.024) : 1 - side
+      if (waist > 0) {
+        indices.set([joints[2], joints[3], 1, 0], k)
+        weights.set([left * (1 - waist), (1 - left) * (1 - waist), waist, 0], k)
+      } else {
+        indices.set(joints, k)
+        weights.set([left * (1 - knee), (1 - left) * (1 - knee), left * knee, (1 - left) * knee], k)
+      }
+    }
+  }
 }
 export function rest(scene) {
   const map = rigMap(scene)
