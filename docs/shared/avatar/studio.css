@@ -402,3 +402,17 @@ td:first-child, th:first-child {
   #ranking th, #ranking td { padding: 4px; }
   .floater button { padding: 6px; }
 }
+nav { flex-wrap: wrap; }
+#rig > p, #rigResult { margin: 10px 0 18px; }
+#rig form { align-items: flex-end; }
+#rig label { align-items: flex-start; flex-direction: column; max-width: 100%; gap: 5px; }
+#rig .context, #rig textarea { width: 100%; }
+#rig textarea { font: inherit; border: 1px solid #c8d5e5; padding: 12px; border-radius: 7px; resize: vertical; }
+#rigResult textarea { font: 14px/1.6 monospace; margin-bottom: 8px; }
+#rig ol { line-height: 1.9; padding-left: 1.4em; }
+@media (max-width: 600px) {
+  nav { gap: 4px; }
+  nav button { padding: 7px; font-size: 13px; }
+  #rig { padding: 15px; }
+}
+#rigTarget { width: 125px; }

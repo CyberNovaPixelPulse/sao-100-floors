@@ -5,6 +5,7 @@ on:
     paths:
       - '**/*.glb'
       - '**/*.glb.avatar.json'
+      - '.agents/skills/avatar-rig/**'
       - 'docs/shared/avatar/**'
       - 'docs/shared/models/**'
       - 'scripts/avatar/**'

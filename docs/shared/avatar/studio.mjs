@@ -1,8 +1,8 @@
 // ai_assisted: true, human_reviewed: false
 import * as T from 'three'
 import { getSmartGltfLoader } from '../models/rig-loader.js'
-import { rest, bindPilot, pilots, adapt, examples, stancePreview } from './adapt.mjs'
-import { matrix, keyOf, roles, recommend } from './profile.mjs'
+import { rest, adapt, examples, stancePreview } from './adapt.mjs'
+import { brief, matrix, keyOf, roles, recommend } from './profile.mjs'
 const $ = (id) => document.getElementById(id)
 const offline = globalThis.avatarOffline
 const path = (p) => (offline ? offline.url(p) : '../../' + p.slice(5))
@@ -11,16 +11,17 @@ const m = offline?.data ?? (await loadJSON('catalog')),
   e = offline?.evidence ?? (await loadJSON('evidence'))
 if (offline) $('back').href = offline.lab
 const loader = getSmartGltfLoader()
-const allowed = m.assets.filter((a) => e.tests[keyOf(a)] && e.assets[keyOf(a)]?.sha === a.sha256)
-const hasExtra = !!offline?.extras
-if (hasExtra) allowed.push(...offline.extras)
+const allowed = m.assets.filter((a) => a.check !== 'needs-rig' && e.tests[keyOf(a)] && e.assets[keyOf(a)]?.sha === a.sha256)
 const clips = examples.map((n) => m.clips.find((c) => c.name === n))
 const rows = matrix(m, e)
 const title = (a) => a.zh.split(/[（(／]/)[0] + (a.low ? ' · 遠距' : '')
 function save(name, value) {
+  download(name + '.json', JSON.stringify(value, null, 2), 'application/json')
+}
+function download(name, text, type = 'text/markdown;charset=utf-8') {
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }))
-  a.download = name + '.json'
+  a.href = URL.createObjectURL(new Blob([text], { type }))
+  a.download = name
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
 }
@@ -49,6 +50,7 @@ function btn(label, fn) {
   return b
 }
 const assets = m.assets.filter((a) => ['players', 'npcs'].includes(a.type))
+const sourceList = assets.filter((a) => a.check !== 'procedural-11')
 $('filter').add(new Option('12 段基準動作', ''))
 m.clips.forEach((c) => $('filter').add(new Option(c.zh, c.key)))
 function showTable() {
@@ -92,7 +94,16 @@ function choose() {
     ['角色', '關節', '總三角面', '評估'],
     result.ranked.map((x) => [
       x.block.length
-        ? x.title
+        ? sourceList.some((a) => keyOf(a) === x.id) && (x.block.includes('缺少蒙皮') || x.block.some((v) => v.startsWith('超過 ')))
+          ? btn(x.title + ' · 製作', () => {
+              page('rig')
+              $('rigAsset').value = x.id
+              resetRig()
+              $('rigTarget').value = result.request.cap
+              $('rigContext').value = r.title + '，' + r.detail + '，' + result.request.count + ' 人，' +
+                (result.request.hard ? '硬上限' : '偏好') + '，' + r.motions.join('、')
+            })
+          : x.title
         : btn(x.title, () => {
             $('right').value = x.id
             page('compare')
@@ -201,7 +212,6 @@ async function loadSlot(id, side) {
   const a = allowed.find((x) => keyOf(x) === id)
   const raw = await loader.loadAsync(path(a.path)),
     object = raw.scene
-  if (id.startsWith('npc_')) bindPilot(object, id)
   object.traverse((o) => {
     if (o.isSkinnedMesh) o.frustumCulled = false
   })
@@ -262,11 +272,8 @@ function action(name) {
     ac.clampWhenFinished = true
     ac.reset().play()
     $(i ? 'b' : 'a').textContent =
-      (native ? '內嵌' : s.id.startsWith('npc') ? '即時試綁' : '共用庫') + ' · ' + s.target.size + ' 骨'
+      (native ? '內嵌' : '共用庫') + ' · ' + s.target.size + ' 骨'
   }
-  if (slots.some((s) => s.id === 'gauge60')) $('info').textContent += ' · 技術樣件合併 45 個飾邊和 5 個扭轉骨'
-  if (slots.some((s) => s.id === 'hero_asuna40'))
-    $('info').textContent += ' · 合併 15 個髮束骨，失去獨立髮束控制'
   pose()
   sync()
   diagnostics()
@@ -326,7 +333,7 @@ for (const id of ['left', 'right']) {
   $(id).onchange = () => loadPair().catch(fail)
 }
 $('left').value = 'player-run'
-$('right').value = pilots[2]
+$('right').value = 'hero_asuna'
 for (const c of clips) {
   const b = btn(c.zh, () => {
     embedded = false
@@ -358,11 +365,6 @@ function compare(left, right, anim = 'Run', embed = false) {
 }
 $('source').onclick = () => compare('player-run', 'player-run', 'Run', true)
 $('idle').onclick = () => compare('player-run', 'player-run', 'Idle', true)
-if (hasExtra) {
-  $('variants').hidden = false
-  $('gauge').onclick = () => compare('gauge110', 'gauge60')
-  $('hair').onclick = () => compare('hero_asuna', 'hero_asuna40')
-}
 $('export').onclick = () =>
   save('avatar-comparison', {
     motion: current.key,
@@ -417,4 +419,67 @@ function tick(t) {
 if (lib) {
   await loadPair().catch(fail)
   requestAnimationFrame(tick)
+}
+
+for (const a of sourceList) {
+  const id = keyOf(a)
+  const count = e.assets[id]?.bones.length
+  $('rigAsset').add(new Option(title(a) + ' · ' + (count ? count + ' 骨' : '未綁骨'), id))
+}
+function clearBrief() {
+  $('rigResult').hidden = true
+  $('rigText').value = ''
+  $('rigStatus').textContent = ''
+}
+function resetRig() {
+  clearBrief()
+  const count = e.assets[$('rigAsset').value]?.bones.length
+  $('rigMode').replaceChildren(...(count
+    ? [new Option('減骨', 'reduce'), new Option('加骨', 'add')]
+    : [new Option('初次綁骨', 'bind')]))
+  $('rigTarget').value = ''
+  $('rigContext').value = ''
+}
+$('rigAsset').onchange = resetRig
+$('rigForm').oninput = clearBrief
+resetRig()
+async function guide() {
+  if (offline?.guide) return offline.guide
+  const response = await fetch('./rig-skill.md')
+  if (!response.ok) throw Error('無法載入 Skill，請查 .agents/skills/avatar-rig/SKILL.md')
+  return response.text()
+}
+$('guide').onclick = async () => {
+  try {
+    download('SKILL.md', await guide())
+  } catch (err) {
+    $('rigStatus').textContent = err.message
+  }
+}
+$('rigForm').onsubmit = async (event) => {
+  event.preventDefault()
+  clearBrief()
+  try {
+    const skill = await guide()
+    const context = $('rigContext').value.trim()
+    if (!context) throw Error('請說明角色使用情境')
+    const target = $('rigTarget').value ? $('rigTarget').valueAsNumber : null
+    const task = brief(m, e, $('rigAsset').value, $('rigMode').value, target, context)
+    $('rigText').value = '請依下方 AVATAR Skill 在副本製作，交給我目視驗收。\n\n' +
+      JSON.stringify(task, null, 2) + '\n\n' + skill
+    $('rigResult').hidden = false
+    $('rigStatus').textContent = '請把任務與指南交給能讀取來源檔的 AI。原始模型未變更。'
+  } catch (err) {
+    $('rigStatus').textContent = err.message
+  }
+}
+$('saveRig').onclick = () => download('avatar-rig-task.md', $('rigText').value)
+$('copyRig').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('rigText').value)
+    $('rigStatus').textContent = '已複製任務與指南'
+  } catch {
+    $('rigText').select()
+    $('rigStatus').textContent = '已選取全文，請手動複製或下載'
+  }
 }

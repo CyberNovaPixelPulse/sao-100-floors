@@ -4,9 +4,9 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { catalog as m, T, decode } from './headless.mjs'
 import { sha } from './binary.mjs'
-import { inspectSkin, reduce } from './reduce.mjs'
-import { reference, layout } from './reference.mjs'
-const { examples, pilots, rest, adapt, bindPilot } = await import('../../docs/shared/avatar/adapt.mjs')
+import { inspectSkin } from './inspect.mjs'
+import { reference } from './reference.mjs'
+const { examples, pilots, rest, adapt } = await import('../../docs/shared/avatar/adapt.mjs')
 const lib = await decode(m.library.path),
   source = rest(lib.scene)
 const dir = process.argv[2]
@@ -84,7 +84,7 @@ for (const a of m.assets.filter((a) => ['players', 'npcs'].includes(a.type))) {
   const id = idOf(a),
     bytes = readFileSync(a.path)
   assert.equal(sha(bytes), a.sha256)
-  let g = await decode(bytes)
+  const g = await decode(bytes)
   const bones = []
   g.scene.updateMatrixWorld(true)
   g.scene.traverse((n) => {
@@ -112,10 +112,6 @@ for (const a of m.assets.filter((a) => ['players', 'npcs'].includes(a.type))) {
     )
   )
     continue
-  if (pilots.slice(2).includes(id)) {
-    if (dir) g = await decode(join(dir, id + '.glb'))
-    else bindPilot(g.scene, id)
-  }
   const target = rest(g.scene)
   inspectSkin(g.scene)
   report.tests[id] = examples.map((name) =>
@@ -129,9 +125,7 @@ for (const a of m.assets.filter((a) => ['players', 'npcs'].includes(a.type))) {
 }
 for (const [id, b] of [
   ['gauge110', reference()],
-  ['gauge60', reduce(reference(), 60).out],
   ['gauge65', reference(false)],
-  ['hero_asuna40', reduce(readFileSync('docs/shared/models/players/hero_asuna.glb'), 40).out],
 ]) {
   const { scene } = await decode(b)
   const target = rest(scene)
@@ -144,14 +138,5 @@ for (const [id, b] of [
     ),
   )
 }
-assert.throws(
-  () =>
-    reduce(
-      reference(),
-      60,
-      layout().map((x) => x.name),
-    ),
-  /E205/,
-)
 if (dir) writeFileSync(join(dir, 'audit.json'), JSON.stringify(report, null, 2))
 console.log('OK', Object.keys(report.assets).length, Object.values(report.tests).flat().length)

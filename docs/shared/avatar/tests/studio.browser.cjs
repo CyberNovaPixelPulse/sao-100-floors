@@ -98,24 +98,39 @@ const server = http.createServer((req, res) => {
     await p.locator('#bones').click()
     await shot('bones')
     await p.locator('#bones').click()
-    for (const id of ['hero_asuna', 'npc_town_gate_guard', 'npc_kob_shield_guard', 'hero_kirito']) {
+    for (const id of ['hero_yuuki', 'hero_kirito']) {
       await p.selectOption('#right', id)
       await ready()
       await p.locator('[data-name=Walk]').click()
       for (let k = 0; k < 5; k++) await p.locator('#next').click()
       await shot(id)
     }
-    if (process.env.AVATAR_OFFLINE) {
-      for (const k of ['gauge', 'hair']) {
-        await p.locator('#' + k).click()
-        await ready()
-        await p.locator('#seek').evaluate((el) => {
-          el.value = 340
-          el.dispatchEvent(new Event('input'))
-        })
-        await shot(k)
-      }
+    assert.equal(await p.locator('#right option[value="npc_female_blacksmith_classic"]').count(), 0)
+    await p.locator('[data-page=rig]').click()
+    await p.selectOption('#rigAsset', 'npc_female_blacksmith_classic')
+    assert.equal(await p.inputValue('#rigMode'), 'bind')
+    await p.fill('#rigContext', '鐵匠走跑、持鎚與靴口檢查')
+    await p.click('#rigForm .primary')
+    await p.waitForSelector('#rigText')
+    assert.match(await p.inputValue('#rigText'), /初次綁骨[\s\S]*女鐵匠回歸案例/)
+    assert.match(await p.inputValue('#rigText'), /取得確認/)
+    await shot('guide')
+    for (const [mode, target] of [['add', '65'], ['reduce', '40']]) {
+      await p.selectOption('#rigAsset', 'hero_asuna')
+      await p.selectOption('#rigMode', mode)
+      await p.fill('#rigContext', '須保留表情')
+      await p.fill('#rigTarget', target)
+      await p.click('#rigForm .primary')
+      await p.waitForSelector('#rigText')
+      assert.ok((await p.inputValue('#rigText')).includes('"target": ' + target))
     }
+    const event = p.waitForEvent('download')
+    await p.click('#saveRig')
+    const file = await event
+    assert.match(fs.readFileSync(await file.path(), 'utf8'), /"human_reviewed": false/)
+    await p.fill('#rigTarget', '65')
+    assert.ok(await p.isHidden('#rigResult'))
+    await p.locator('[data-page=compare]').click()
     await p.locator('#source').click()
     await ready()
     assert.match(await p.locator('#a').innerText(), /內嵌/)
@@ -125,6 +140,11 @@ const server = http.createServer((req, res) => {
     await p.locator('[data-page=select]').click()
     await p.selectOption('#role', 'talk')
     await shot('scene')
+    await p.selectOption('#role', 'smith')
+    await p.locator('#ranking button').filter({hasText: '鐵匠'}).first().click()
+    assert.equal(await p.inputValue('#rigMode'), 'bind')
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await shot('rig-mobile')
     await p.locator('[data-page=matrix]').click()
     assert.equal(await p.locator('#table tbody tr').count(), 29)
     await p.locator('#table button').first().click()

@@ -3,7 +3,7 @@
 import { decode, catalog, T } from './headless.mjs'
 import { join } from 'node:path'
 import { writeFileSync } from 'node:fs'
-const { adapt, rest, bindPilot, pilots, stancePreview } = await import('../../docs/shared/avatar/adapt.mjs')
+const { adapt, rest, pilots, stancePreview } = await import('../../docs/shared/avatar/adapt.mjs')
 const factor = process.argv.includes('--midpoints') ? 2 : 1
 const folder = process.argv.slice(2).find((arg) => !arg.startsWith('--'))
 const lib = await decode(catalog.library.path),
@@ -16,8 +16,7 @@ const report = {
 }
 for (const id of ['player-run', ...pilots]) {
   const a = catalog.assets.find((a) => a.path.endsWith('/' + id + '.glb'))
-  const { scene } = await decode(id.startsWith('npc_') && folder ? join(folder, id + '.glb') : a.path)
-  if (id.startsWith('npc_') && !folder) bindPilot(scene, id)
+  const { scene } = await decode(a.path)
   const target = rest(scene)
   for (const clip of lib.animations.filter((c) => ['Idle', 'Walk', 'Run', 'Sprint'].includes(c.name))) {
     const motion = adapt(src, target, clip).clip
@@ -97,8 +96,8 @@ console.log(
 
 if (process.argv.includes('--check')) {
   const failures = report.records.filter((r) => r.previewReview)
-  if (report.records.length !== 48 || failures.length) {
-    console.error(JSON.stringify({ expected: 48, observed: report.records.length, failures }, null, 2))
+  if (report.records.length !== 24 || failures.length) {
+    console.error(JSON.stringify({ expected: 24, observed: report.records.length, failures }, null, 2))
     process.exitCode = 1
   }
 }

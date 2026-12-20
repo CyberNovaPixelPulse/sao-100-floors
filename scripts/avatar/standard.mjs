@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { decode, T } from './headless.mjs'
 import { layout } from './reference.mjs'
-import { inspectSkin } from './reduce.mjs'
+import { inspectSkin } from './inspect.mjs'
 import { documentOf } from './binary.mjs'
 export const contract = {
   version: 'standard-65-rc1',

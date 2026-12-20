@@ -9,7 +9,7 @@
 
 ## 角色素材庫
 
-[P3 同步比較、選角與相容性矩陣](studio.html) · [AI 使用方式、CLI 與投稿驗證](P3.md)。候選規格尚未強制，原有播放流程不變。
+[骨架製作 Skill](rig-skill.md) · [P3 同步比較、選角與相容性矩陣](studio.html) · [AI 使用方式、CLI 與投稿驗證](P3.md)。候選規格尚未強制，原有播放流程不變。
 
 用 HTTP 開啟 [角色素材庫](library.html)，例如在專案根目錄執行 `python3 -m http.server 8000 --bind 127.0.0.1 -d docs`，瀏覽 `http://127.0.0.1:8000/shared/avatar/library.html`。以 [AI 接入](library.html#ai) 取得任務或在 [製作中心](library.html#make) 查規格。收藏只存在此瀏覽器。預覽在開啟詳情後才使用 WebGL，未綁骨模型只檢視原檔。動畫以預設玩家或程序降級示範，逐格用事件表幀率，沒有事件表時採 24 Hz。未核實的服裝、授權與實機效果均須另查。
 
