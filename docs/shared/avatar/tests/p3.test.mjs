@@ -1,0 +1,117 @@
+// ai_assisted: true, human_reviewed: false
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { catalog as m, decode } from '../../../../scripts/avatar/headless.mjs'
+import { contract, validate } from '../../../../scripts/avatar/standard.mjs'
+import { layout, reference } from '../../../../scripts/avatar/reference.mjs'
+import { reduce, inspectSkin } from '../../../../scripts/avatar/reduce.mjs'
+import { documentOf } from '../../../../scripts/avatar/binary.mjs'
+import { prepare, transition, resolveScene } from '../../../../scripts/avatar/variants.mjs'
+import { matrix, recommend, roles } from '../profile.mjs'
+const e = JSON.parse(readFileSync(new URL('../evidence.json', import.meta.url)))
+test('65 reference and negative controls', async () => {
+  const bytes = reference(false)
+  assert.equal((await validate(bytes)).used, 65)
+  assert.equal(contract.bones.length, 65)
+  for (const [code, fn] of [
+    [/E103/, (o) => (o.name = 'NoHand')],
+    [/E116/, (o) => (o.translation[0] += 0.06)],
+    [/E117/, (o) => (o.rotation = [0, 0, 1, 0])],
+    [/E118/, (o) => (o.scale = [1, 1, 2])],
+  ]) {
+    const doc = documentOf(bytes)
+    fn(doc.d.nodes.find((n) => n.name === 'HandR'))
+    await assert.rejects(validate(doc.pack()), code)
+  }
+  const { scene } = await decode(bytes),
+    mesh = scene.getObjectByName('Gauge')
+  mesh.geometry.attributes.skinIndex.setX(0, 99)
+  assert.throws(() => inspectSkin(scene), /E111/)
+  mesh.geometry.attributes.skinIndex.setX(0, 0)
+  mesh.geometry.attributes.skinWeight.setX(0, 0)
+  assert.throws(() => inspectSkin(scene), /E112/)
+})
+test('110 to 60, preserved capabilities take precedence over budget', async () => {
+  const input = reference(),
+    result = reduce(input, 60)
+  assert.equal(inspectSkin((await decode(input)).scene), 110)
+  assert.equal(inspectSkin((await decode(result.out)).scene), 60)
+  assert.equal(result.report.losses.length, 50)
+  assert.throws(
+    () =>
+      reduce(
+        input,
+        60,
+        layout().map((b) => b.name),
+      ),
+    /E205/,
+  )
+  assert.throws(() => reduce(reference(false), 60), /E201/)
+})
+test('matrix covers all models and distinguishes observed motion', () => {
+  const rows = matrix(m, e)
+  assert.equal(rows.filter((r) => !r.low).length, 1846)
+  assert.equal(rows.filter((r) => r.low).length, 213)
+  assert.equal(rows.filter((r) => r.frames).length, 120)
+  assert(!rows.some((r) => r.motion.startsWith('legacy')))
+  assert(!matrix(m, { ...e, library: 'expired' }).some((r) => r.frames))
+})
+test('selection respects family, hard cap, optional budget and unknown sockets', () => {
+  const r = roles.talk
+  assert.equal(recommend(m, e, { ...r, cap: 40, family: 'hero_asuna' }).preview, null)
+  assert.match(recommend(m, e, { ...r, cap: 40, hard: false, family: 'hero_asuna' }).preview, /hero_asuna/)
+  assert.equal(recommend(m, e, roles.guard).preview, null)
+  assert.equal(recommend(m, e, roles.smith).preview, null)
+  assert.equal(recommend(m, e, roles.crowd).preview, 'npc_town_gate_guard')
+  assert.throws(() => recommend(m, e, { ...r, motions: ['M11'] }), /E301/)
+})
+test('isolated return, deduplication, invalidation, withdrawal', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'avatar-p3-'))
+  try {
+    for (const [family, cap] of [
+      ['hero_asuna', 40],
+      ['gauge110', 60],
+    ]) {
+      const create = (owner) => prepare(dir, family, cap, owner)
+      const r = await create('first')
+      assert.equal(r.after, cap)
+      assert.equal((await create('next')).state, 'pending-review')
+      await transition(dir, r.id, 'isolated-accepted')
+      const reused = await create('second')
+      assert.equal(reused.conversions, 0)
+      assert.equal(reused.output, r.output)
+      const p = join(dir, r.id + '.json'),
+        original = readFileSync(p),
+        record = JSON.parse(original)
+      record.source = 'expired'
+      writeFileSync(p, JSON.stringify(record))
+      await assert.rejects(create('third'), /E404/)
+      writeFileSync(p, original)
+      await transition(dir, r.id, 'withdrawn')
+      await assert.rejects(create('third'), /E404/)
+    }
+    await assert.rejects(prepare(dir, 'unknown', 40, 'no'), /E401/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a fresh scene request uses the approved derivative without another reduction', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'avatar-scene-'))
+  try {
+    const r = { ...roles.talk, cap: 40, family: 'hero_asuna' }
+    const sample = await resolveScene(dir, r, 'alpha', e)
+    assert.equal(sample.state, 'candidate')
+    assert.ok(sample.samples.TalkPoint > 0)
+    await transition(dir, sample.id, 'isolated-accepted')
+    const second = await resolveScene(dir, r, 'beta', e)
+    assert.equal(second.output, sample.output)
+    assert.equal(second.conversions, 0)
+    assert.equal((await resolveScene(dir, { ...r, socket: true }, 'beta', e)).state, 'blocked')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

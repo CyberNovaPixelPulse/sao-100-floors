@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- AI-assisted, human_reviewed: false -->
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVATAR 動作實驗室 · SAO 100 Floors</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="studio.css">
+<script type="importmap">{"imports":{"three":"../../demos/floor-041/three.module.min.js","three/addons/loaders/GLTFLoader.js":"../../demos/floor-010/vendor/loaders/GLTFLoader.js","three/addons/libs/meshopt_decoder.module.js":"../../demos/floor-010/vendor/libs/meshopt_decoder.module.js"}}</script>
+</head><body>
+<header><div><strong>◭　AVATAR</strong><a id="back" href="./library.html">← 角色素材庫</a><small>SAO　/　100 FLOORS</small></div></header>
+<main>
+<div class="intro"><h1>動作實驗室</h1><nav><button data-page="compare" class="on">同步比較</button><button data-page="select">場景選角</button><button data-page="matrix">相容性矩陣</button></nav></div>
+<section id="compare">
+<div class="panel">
+<div class="roles">
+<label><b>A</b><select id="left" aria-label="左側角色"></select></label>
+<label><b>B</b><select id="right" aria-label="右側角色"></select></label>
+</div>
+<div class="stage" id="stage">
+<div class="names"><span id="a"></span><span id="b"></span></div>
+<div class="overlay" id="status" role="status">載入角色與動畫…</div>
+<div class="floater"><button id="front">正面</button><button id="side">側面</button><button id="lock" title="按推估支撐期補償角色根位置，僅限移動預覽">接地</button><button id="bones">骨架</button><button id="smile">微笑</button></div>
+</div>
+<div class="transport">
+<button class="primary" id="play">播放</button><button id="prev" aria-label="上一格">−1</button>
+<input type="range" aria-label="播放進度" min="0" max="1000" id="seek" value="0">
+<button id="next" aria-label="下一格">+1</button>
+<output id="time"></output><select id="speed" aria-label="速度"><option>.25×</option><option>.5×</option><option selected>1×</option><option>1.5×</option></select>
+</div>
+</div>
+<aside><div class="hd"><h2>基準動作</h2><small>12 段</small></div><div id="motions"></div></aside>
+<div class="notes"><div><h2 id="motionTitle"></h2><p id="info"></p><p id="diagnostic"></p><small>拖曳旋轉，滾輪縮放。接地以腳趾估算，僅預覽補償。道具接觸、接地與視覺品質另驗。</small></div><div><span id="variants" hidden><button id="gauge">110 → 60 骨</button> <button id="hair">55 → 40 骨</button> </span><button id="source">內嵌 Run</button> <button id="idle">內嵌 Idle</button> <button id="export">下載比較報告</button></div></div>
+</section>
+<section hidden id="select" class="sheet"><h2>依場景找角色</h2>
+<form><label>使用情境<select id="role"></select></label><label>同屏人數<input type="number" min="1" id="people"></label><label>骨數預算<input type="number" min="1" id="cap"></label><label>限制<select id="hard"><option value="0">偏好</option><option value="1">硬上限</option></select></label><button class="primary">重新評估</button></form>
+<p id="choice"></p><button id="json">下載 AI 選型報告</button>
+<div id="ranking"></div></section>
+<section hidden id="matrix" class="sheet"><h2>角色與動作的測試紀錄</h2>
+<p>26 個主版與 3 個遠距版，各對照 71 段共用動畫。測過變形仍需人工檢查。選取有底色的格子可查看詳情。</p>
+<div class="hd"><select id="filter" aria-label="動作篩選"></select><button id="all">下載全部 2,059 組</button></div><p id="detail"></p><div id="table"></div></section>
+<footer>AVATAR P3　/　技術預覽　·　AI 協作，待人工審閱</footer>
+</main>
+<script type="module" src="studio.mjs"></script></body></html>
